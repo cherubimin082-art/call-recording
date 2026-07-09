@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Call Recording &amp; Tone Analysis</title>
+<style>
+  :root {
+    --bg: #f4f5f8;
+    --surface: #ffffff;
+    --surface-alt: #fafbfc;
+    --text: #1a1d29;
+    --text-muted: #6b7280;
+    --border: #e5e7eb;
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --primary-soft: #eef2ff;
+    --success: #15803d;
+    --success-soft: #ecfdf3;
+    --danger: #b91c1c;
+    --danger-soft: #fef2f2;
+    --calm: #1d4ed8;
+    --calm-soft: #eff6ff;
+    --rude: #c2410c;
+    --rude-soft: #fff7ed;
+    --purple: #7c3aed;
+    --purple-hover: #6d28d9;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d0f14;
+    --surface: #171a21;
+    --surface-alt: #1e2229;
+    --text: #e8eaed;
+    --text-muted: #9199a8;
+    --border: #2a2e37;
+    --primary: #818cf8;
+    --primary-hover: #a5b4fc;
+    --primary-soft: rgba(129, 140, 248, 0.16);
+    --success: #16a34a;
+    --success-soft: rgba(22, 163, 74, 0.16);
+    --danger: #ef4444;
+    --danger-soft: rgba(239, 68, 68, 0.14);
+    --calm: #3b82f6;
+    --calm-soft: rgba(59, 130, 246, 0.16);
+    --rude: #ea580c;
+    --rude-soft: rgba(234, 88, 12, 0.16);
+    --purple: #a78bfa;
+    --purple-hover: #c4b5fd;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 2px 8px rgba(0,0,0,0.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    transition: background .15s ease, color .15s ease;
+  }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--primary), var(--purple));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+  .brand-text h1 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .brand-text .live-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--success);
+    margin-right: 0.4rem;
+  }
+  .brand-text .subtitle {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+  .topbar-actions { display: flex; align-items: center; gap: 0.6rem; }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all .15s ease;
+  }
+  .icon-btn:hover { color: var(--text); background: var(--surface-alt); }
+  .logout-link {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 0.45rem 0.9rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    transition: all .15s ease;
+  }
+  .logout-link:hover { color: var(--text); border-color: #d1d5db; background: var(--surface-alt); }
+
+  /* ---------- Layout ---------- */
+  .page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 1.75rem 2rem 4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  /* ---------- Card shell ---------- */
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 1.1rem 1.4rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .card-header h2 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+  .hint {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-weight: 400;
+    margin-top: 0.15rem;
+  }
+  .card-body { padding: 1.4rem; }
+
+  /* ---------- Tabs ---------- */
+  .tabs {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0 1.4rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-alt);
+  }
+  .tab-btn {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 0.75rem 0.25rem;
+    margin: 0 0.65rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ---------- Form controls ---------- */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .field label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  input[type="text"], input[type="file"], input[type="search"], select {
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.86rem;
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+  }
+  input[type="text"]:focus, input[type="search"]:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+  }
+  input[type="file"] { padding: 0.45rem 0.5rem; }
+
+  .btn {
+    border: none;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.6rem 1.15rem;
+    cursor: pointer;
+    transition: background .15s ease;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-success:hover:not(:disabled) { filter: brightness(0.9); }
+  .btn-purple { background: var(--purple); color: #fff; }
+  .btn-purple:hover:not(:disabled) { background: var(--purple-hover); }
+  .btn:disabled { background: #d1d5db; color: #6b7280; cursor: not-allowed; }
+  .btn-sm { padding: 0.4rem 0.85rem; font-size: 0.78rem; }
+
+  .form-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .status-text { font-size: 0.8rem; color: var(--text-muted); }
+  .status-text.error { color: var(--danger); }
+  .status-text.success { color: var(--success); }
+
+  /* ---------- Tone summary ---------- */
+  .tone-summary { display: flex; flex-direction: column; gap: 0.7rem; }
+  .tone-bar-row { display: flex; align-items: center; gap: 0.85rem; }
+  .tone-bar-label {
+    width: 76px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .tone-bar-track {
+    flex: 1;
+    background: var(--surface-alt);
+    border-radius: 999px;
+    height: 10px;
+    overflow: hidden;
+  }
+  .tone-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    min-width: 4px;
+    transition: width .3s ease;
+  }
+  .tone-bar-fill.Positive { background: var(--success); }
+  .tone-bar-fill.Negative { background: var(--danger); }
+  .tone-bar-fill.Calm { background: var(--calm); }
+  .tone-bar-fill.Rude { background: var(--rude); }
+  .tone-bar-count {
+    width: 34px;
+    text-align: right;
+    font-size: 0.82rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Table filters ---------- */
+  .table-filters {
+    padding: 0.9rem 1.4rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    background: var(--surface-alt);
+  }
+  #search-input { flex: 1; min-width: 200px; }
+  #tone-filter { min-width: 140px; }
+
+  /* ---------- Table ---------- */
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  th, td {
+    padding: 0.85rem 1.1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  thead th {
+    background: var(--surface-alt);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--surface-alt); }
+  audio { width: 210px; height: 32px; }
+
+  .call-id { font-weight: 600; font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 0.82rem; }
+  .transcript-link {
+    font-size: 0.83rem;
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .transcript-link:hover { text-decoration: underline; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.28rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .badge.Positive { background: var(--success-soft); color: var(--success); }
+  .badge.Negative { background: var(--danger-soft); color: var(--danger); }
+  .badge.Calm     { background: var(--calm-soft); color: var(--calm); }
+  .badge.Rude     { background: var(--rude-soft); color: var(--rude); }
+  .badge.partial  { background: var(--surface-alt); color: var(--text-muted); }
+
+  .status-partial { font-size: 0.75rem; color: var(--danger); margin-top: 0.25rem; }
+  .empty { padding: 2.5rem 1rem; text-align: center; color: var(--text-muted); font-size: 0.88rem; }
+  .timestamp { color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
+  .muted-em { color: var(--text-muted); font-style: normal; }
+
+  /* ---------- Weekly report items ---------- */
+  .report-meta {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.85rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+  .report-meta strong { color: var(--text); }
+  .report-content {
+    white-space: pre-wrap;
+    font-size: 0.88rem;
+    line-height: 1.6;
+  }
+  .report-content:empty { display: none; }
+
+  .weekly-report-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    margin-top: 0.9rem;
+  }
+  .weekly-report-item:first-child { margin-top: 0; }
+
+  @media (max-width: 700px) {
+    .topbar, .page { padding-left: 1rem; padding-right: 1rem; }
+    audio { width: 160px; }
+    .tone-bar-label { width: 64px; font-size: 0.74rem; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">&#9742;</div>
+      <div class="brand-text">
+        <h1>Call Recording &amp; Tone Analysis</h1>
+        <div class="subtitle"><span class="live-dot"></span>Live &middot; auto-refreshes every 10s &middot; <span id="count">0</span> calls</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" id="theme-toggle-btn" class="icon-btn" title="Toggle dark mode">&#9788;</button>
+      <a href="/logout" class="logout-link">Log out</a>
+    </div>
+  </div>
+
+  <div class="page">
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2>Add a call recording</h2>
+          <div class="hint">Upload a local audio file to run it through transcription + tone analysis</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <form id="upload-form" class="form-row">
+          <div class="field">
+            <label for="audio-file">Audio file</label>
+            <input type="file" id="audio-file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.mp4,.mpga,.mpeg" required />
+          </div>
+          <div class="field">
+            <label for="call-uuid">Call ID</label>
+            <input type="text" id="call-uuid" placeholder="optional" />
+          </div>
+          <div class="field">
+            <label for="agent-name">Agent name</label>
+            <input type="text" id="agent-name" placeholder="optional" />
+          </div>
+          <button type="submit" id="upload-btn" class="btn btn-primary">Add MP3</button>
+          <span id="upload-status" class="status-text"></span>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2>Tone summary</h2>
+          <div class="hint">Breakdown of all completed calls by tone</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="tone-summary" class="tone-summary"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>Call log</h2>
+      </div>
+      <div class="table-filters">
+        <input type="search" id="search-input" placeholder="Search call ID, agent, or transcript..." />
+        <select id="tone-filter">
+          <option value="">All tones</option>
+          <option value="Positive">Positive</option>
+          <option value="Calm">Calm</option>
+          <option value="Rude">Rude</option>
+          <option value="Negative">Negative</option>
+        </select>
+      </div>
+      <div class="table-scroll">
+        <table id="results-table">
+          <thead>
+            <tr>
+              <th>Call ID</th>
+              <th>Agent</th>
+              <th>Audio</th>
+              <th>Transcript</th>
+              <th>Tone</th>
+              <th>Reason</th>
+              <th>Timestamp</th>
+            </tr>
+          </thead>
+          <tbody id="results-body">
+            <tr><td colspan="7" class="empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2>Agent reports</h2>
+          <div class="hint">Coaching summaries per agent — on-demand or auto-generated</div>
+        </div>
+      </div>
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="on-demand">On-demand</button>
+        <button type="button" class="tab-btn" data-tab="auto">Auto-generated (Mon&ndash;Sat)</button>
+      </div>
+
+      <div class="card-body tab-panel active" data-panel="on-demand">
+        <form id="report-form" class="form-row">
+          <div class="field">
+            <label for="report-agent">Agent</label>
+            <select id="report-agent" required>
+              <option value="">Select agent...</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="report-days">Period</label>
+            <select id="report-days">
+              <option value="7" selected>Last 7 days</option>
+              <option value="1">Last 1 day</option>
+              <option value="30">Last 30 days</option>
+            </select>
+          </div>
+          <button type="submit" id="report-btn" class="btn btn-success">Generate Report</button>
+          <span id="report-status" class="status-text"></span>
+        </form>
+        <div id="report-output" class="report-content"></div>
+      </div>
+
+      <div class="card-body tab-panel" data-panel="auto">
+        <div class="form-row" style="margin-bottom: 1rem;">
+          <div class="hint" style="margin: 0;">Runs automatically every Saturday 9 PM for Mon&ndash;Sat, per agent</div>
+          <button type="button" id="generate-now-btn" class="btn btn-purple btn-sm">Generate Now (demo)</button>
+          <span id="generate-now-status" class="status-text"></span>
+        </div>
+        <div id="weekly-reports-list"></div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+  const REFRESH_MS = 10000;
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str || "";
+    return div.innerHTML;
+  }
+
+  // ---------- Dark mode ----------
+  const THEME_KEY = "call-dashboard-theme";
+  const themeToggleBtn = document.getElementById("theme-toggle-btn");
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    themeToggleBtn.innerHTML = theme === "dark" ? "&#9789;" : "&#9788;";
+    localStorage.setItem(THEME_KEY, theme);
+  }
+
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  applyTheme(savedTheme || (systemPrefersDark ? "dark" : "light"));
+
+  themeToggleBtn.addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme");
+    applyTheme(current === "dark" ? "light" : "dark");
+  });
+
+  // Agent reports card: "On-demand" / "Auto-generated" tabs.
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.dataset.panel === target));
+    });
+  });
+
+  function renderTranscript(text, transcriptPath) {
+    if (!text || !transcriptPath) return `<span class="muted-em">—</span>`;
+    // Transcript files are served statically, so we link straight to the
+    // .txt file - opens in a new tab showing the full transcript.
+    return `<a class="transcript-link" href="/${transcriptPath}" target="_blank" rel="noopener">View full transcript ↗</a>`;
+  }
+
+  function renderTone(entry) {
+    if (!entry.tone) {
+      return `<span class="badge partial">N/A</span>`;
+    }
+    return `<span class="badge ${entry.tone}">${entry.tone}</span>`;
+  }
+
+  function renderAudio(audioPath) {
+    if (!audioPath) return `<span class="muted-em">—</span>`;
+    return `<audio controls src="/${audioPath}"></audio>`;
+  }
+
+  // Full unfiltered dataset from the last /api/results fetch - the search
+  // box and tone filter both operate on this in-memory copy.
+  let allResultsData = [];
+
+  const searchInput = document.getElementById("search-input");
+  const toneFilter = document.getElementById("tone-filter");
+
+  function applyFiltersAndRender() {
+    const query = searchInput.value.trim().toLowerCase();
+    const tone = toneFilter.value;
+
+    let filtered = allResultsData;
+    if (tone) {
+      filtered = filtered.filter(e => e.tone === tone);
+    }
+    if (query) {
+      filtered = filtered.filter(e =>
+        (e.call_uuid || "").toLowerCase().includes(query) ||
+        (e.agent_name || "").toLowerCase().includes(query) ||
+        (e.transcript_text || "").toLowerCase().includes(query)
+      );
+    }
+    renderResultsTable(filtered);
+  }
+
+  function renderResultsTable(data) {
+    const tbody = document.getElementById("results-body");
+
+    if (!allResultsData.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty">No calls yet. Make a test call or use /test-recording.</td></tr>`;
+      return;
+    }
+    if (!data.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty">No calls match your search/filter.</td></tr>`;
+      return;
+    }
+
+    // Newest first.
+    const rows = [...data].reverse().map(entry => `
+      <tr>
+        <td>
+          <span class="call-id">${escapeHtml(entry.call_uuid)}</span>
+          ${entry.status === "partial" ? `<div class="status-partial">⚠ partial${entry.error ? ": " + escapeHtml(entry.error) : ""}</div>` : ""}
+        </td>
+        <td>${escapeHtml(entry.agent_name) || `<span class="muted-em">—</span>`}</td>
+        <td>${renderAudio(entry.audio_path)}</td>
+        <td>${renderTranscript(entry.transcript_text, entry.transcript_path)}</td>
+        <td>${renderTone(entry)}</td>
+        <td>${escapeHtml(entry.tone_reason) || `<span class="muted-em">—</span>`}</td>
+        <td class="timestamp">${new Date(entry.timestamp).toLocaleString()}</td>
+      </tr>
+    `).join("");
+
+    tbody.innerHTML = rows;
+  }
+
+  searchInput.addEventListener("input", applyFiltersAndRender);
+  toneFilter.addEventListener("change", applyFiltersAndRender);
+
+  // Horizontal bar summary of Positive/Calm/Rude/Negative call counts.
+  function renderToneSummary(data) {
+    const container = document.getElementById("tone-summary");
+    const tones = ["Positive", "Calm", "Rude", "Negative"];
+    const counts = { Positive: 0, Calm: 0, Rude: 0, Negative: 0 };
+    let total = 0;
+
+    data.forEach(e => {
+      if (e.tone && counts.hasOwnProperty(e.tone)) {
+        counts[e.tone]++;
+        total++;
+      }
+    });
+
+    if (!total) {
+      container.innerHTML = `<p class="empty">No completed calls yet.</p>`;
+      return;
+    }
+
+    const max = Math.max(...tones.map(t => counts[t]), 1);
+    container.innerHTML = tones.map(tone => {
+      const count = counts[tone];
+      const pct = Math.round((count / total) * 100);
+      const widthPct = Math.round((count / max) * 100);
+      return `
+        <div class="tone-bar-row">
+          <span class="tone-bar-label">${tone}</span>
+          <div class="tone-bar-track">
+            <div class="tone-bar-fill ${tone}" style="width:${widthPct}%" title="${count} call(s) · ${pct}%"></div>
+          </div>
+          <span class="tone-bar-count">${count}</span>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function loadResults() {
+    try {
+      const res = await fetch("/api/results");
+      allResultsData = await res.json();
+      document.getElementById("count").textContent = allResultsData.length;
+
+      updateAgentDropdown(allResultsData);
+      renderToneSummary(allResultsData);
+      applyFiltersAndRender();
+    } catch (err) {
+      console.error("Failed to load results:", err);
+    }
+  }
+
+  // Keep the agent-report dropdown in sync with agent names seen so far,
+  // without resetting whatever the user currently has selected.
+  function updateAgentDropdown(data) {
+    const select = document.getElementById("report-agent");
+    const agentNames = [...new Set(data.map(e => e.agent_name).filter(Boolean))].sort();
+    const previousValue = select.value;
+
+    select.innerHTML = '<option value="">Select agent...</option>' +
+      agentNames.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
+
+    if (agentNames.includes(previousValue)) select.value = previousValue;
+  }
+
+  loadResults();
+  setInterval(loadResults, REFRESH_MS);
+
+  // "Add MP3" button: upload a local mp3 straight from the browser and
+  // run it through the same pipeline as a real Plivo recording callback.
+  const uploadForm = document.getElementById("upload-form");
+  const uploadBtn = document.getElementById("upload-btn");
+  const uploadStatus = document.getElementById("upload-status");
+
+  uploadForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const fileInput = document.getElementById("audio-file");
+    const file = fileInput.files[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append("audio", file);
+    formData.append("callUuid", document.getElementById("call-uuid").value);
+    formData.append("agentName", document.getElementById("agent-name").value);
+
+    uploadBtn.disabled = true;
+    uploadStatus.className = "status-text";
+    uploadStatus.textContent = "Uploading & processing... (this can take a bit)";
+
+    try {
+      const res = await fetch("/upload-recording", { method: "POST", body: formData });
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+
+      uploadStatus.className = data.status === "complete" ? "status-text success" : "status-text error";
+      uploadStatus.textContent =
+        data.status === "complete"
+          ? `Done — tone: ${data.tone}`
+          : `Partial result: ${data.error || "see table below"}`;
+
+      uploadForm.reset();
+      loadResults();
+    } catch (err) {
+      uploadStatus.className = "status-text error";
+      uploadStatus.textContent = "Error: " + err.message;
+    } finally {
+      uploadBtn.disabled = false;
+    }
+  });
+
+  // Weekly agent report: pick an agent + period, ask the backend to
+  // aggregate their calls and generate an AI coaching summary.
+  const reportForm = document.getElementById("report-form");
+  const reportBtn = document.getElementById("report-btn");
+  const reportStatus = document.getElementById("report-status");
+  const reportOutput = document.getElementById("report-output");
+
+  reportForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const agentName = document.getElementById("report-agent").value;
+    const days = document.getElementById("report-days").value;
+    if (!agentName) return;
+
+    reportBtn.disabled = true;
+    reportStatus.className = "status-text";
+    reportStatus.textContent = "Generating report...";
+    reportOutput.innerHTML = "";
+
+    try {
+      const res = await fetch(`/api/agent-report/${encodeURIComponent(agentName)}?days=${days}`);
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error || "Failed to generate report");
+
+      reportStatus.className = "status-text";
+      reportStatus.textContent = "";
+
+      const toneLine = Object.entries(data.tone_counts || {})
+        .map(([tone, count]) => `${tone}: ${count}`)
+        .join(" · ");
+
+      reportOutput.innerHTML = `
+        <div class="report-meta">
+          <span>Agent: <strong>${escapeHtml(data.agent_name)}</strong></span>
+          <span>Period: last ${data.period_days} day(s)</span>
+          <span>Calls: ${data.call_count}</span>
+          <span>Tone breakdown: ${escapeHtml(toneLine)}</span>
+        </div>
+        ${escapeHtml(data.report_text)}
+      `;
+    } catch (err) {
+      reportStatus.className = "status-text error";
+      reportStatus.textContent = "Error: " + err.message;
+    } finally {
+      reportBtn.disabled = false;
+    }
+  });
+
+  // List of auto-generated (Mon-Sat) weekly reports, newest first.
+  async function loadWeeklyReports() {
+    try {
+      const res = await fetch("/api/weekly-reports");
+      const reports = await res.json();
+      const list = document.getElementById("weekly-reports-list");
+
+      if (!reports.length) {
+        list.innerHTML = `<p class="empty">No weekly reports generated yet.</p>`;
+        return;
+      }
+
+      list.innerHTML = reports.map(r => {
+        const toneLine = Object.entries(r.tone_counts || {})
+          .map(([tone, count]) => `${tone}: ${count}`)
+          .join(" · ");
+        const weekStart = new Date(r.week_start).toLocaleDateString();
+        const weekEnd = new Date(r.week_end).toLocaleDateString();
+
+        return `
+          <div class="weekly-report-item">
+            <div class="report-meta">
+              <span>Agent: <strong>${escapeHtml(r.agent_name)}</strong></span>
+              <span>Week: ${weekStart} - ${weekEnd}</span>
+              <span>Calls: ${r.call_count}</span>
+              <span>Tone: ${escapeHtml(toneLine)}</span>
+              <span>Generated: ${new Date(r.generated_at).toLocaleString()}</span>
+            </div>
+            <div class="report-content">${escapeHtml(r.report_text)}</div>
+          </div>
+        `;
+      }).join("");
+    } catch (err) {
+      console.error("Failed to load weekly reports:", err);
+    }
+  }
+
+  loadWeeklyReports();
+  setInterval(loadWeeklyReports, REFRESH_MS);
+
+  // "Generate Now" - manually fires the same batch job the Saturday 9 PM
+  // cron runs, so the weekly report feature can be demoed immediately.
+  const generateNowBtn = document.getElementById("generate-now-btn");
+  const generateNowStatus = document.getElementById("generate-now-status");
+
+  generateNowBtn.addEventListener("click", async () => {
+    generateNowBtn.disabled = true;
+    generateNowStatus.className = "status-text";
+    generateNowStatus.textContent = "Generating for all agents...";
+
+    try {
+      const res = await fetch("/api/weekly-reports/generate-now", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to generate");
+
+      generateNowStatus.className = "status-text success";
+      generateNowStatus.textContent = `Generated ${data.generated_count} report(s).`;
+      loadWeeklyReports();
+    } catch (err) {
+      generateNowStatus.className = "status-text error";
+      generateNowStatus.textContent = "Error: " + err.message;
+    } finally {
+      generateNowBtn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

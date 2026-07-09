@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Secrets - never commit real API keys/passwords
+.env
+
+# Runtime data - generated call recordings, transcripts, and reports
+# (contains real customer call audio/transcripts, not sample data)
+recordings/audio/*
+recordings/transcripts/*
+recordings/uploads/*
+!recordings/audio/.gitkeep
+!recordings/transcripts/.gitkeep
+!recordings/uploads/.gitkeep
+results.json
+weekly_reports.json
+
+# Logs
+*.log
